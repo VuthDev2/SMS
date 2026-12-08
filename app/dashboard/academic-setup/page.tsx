@@ -1,9 +1,10 @@
 'use client'
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
+import { BookOpen, CalendarDays, CalendarPlus, GraduationCap, Plus } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { LocalizedText } from '@/components/providers/app-preferences'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Input } from '@/components/ui/input'
@@ -43,11 +44,16 @@ const emptyRequirement = {
   required: true,
   year_level: '1',
 }
-const staffRoles = ['ADMIN', 'STAFF', 'HOD']
+const staffRoles = ['ADMIN']
 
 function scrollToRequirementForm() {
   if (typeof document === 'undefined') return
   document.getElementById('degree-requirement-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+function scrollToPeriodForm() {
+  if (typeof document === 'undefined') return
+  document.getElementById('registration-period-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
 }
 
 function toLocalDateTime(value: string) {
@@ -213,6 +219,9 @@ export default function AcademicSetupPage() {
 
   const activeProgram = programs.includes(selectedProgram) ? selectedProgram : programs[0] ?? ''
 
+  const activePeriods = periods.filter((period) => period.is_active)
+  const programRequirements = requirements.filter((requirement) => requirement.program === activeProgram)
+  const programCredits = programRequirements.reduce((total, course) => total + course.credits, 0)
   const unassignedCourses = requirements.filter(
     (requirement) => requirement.program === activeProgram && requirement.year_level === null,
   )
@@ -236,172 +245,410 @@ export default function AcademicSetupPage() {
     })
   }
 
-  if (loading) return <div className="w-full p-8 text-gray-600"><Spinner className="mr-2 inline-block align-middle" /> Loading academic setup…</div>
+  if (loading) {
+    return (
+      <div className="flex w-full items-center justify-center p-10 text-slate-600">
+        <Spinner className="mr-2 inline-block align-middle" /> Loading academic setup…
+      </div>
+    )
+  }
+
   if (!staffRoles.includes(role)) {
-    return <div className="w-full px-4 py-5 sm:p-6"><Card className="p-8 text-center text-gray-700">Academic setup is available to staff only.</Card></div>
+    return (
+      <div className="w-full px-4 py-5 sm:p-6">
+        <Card className="p-8 text-center text-slate-700">Academic setup is available to administrators only.</Card>
+      </div>
+    )
   }
 
   return (
-    <div className="w-full space-y-4 px-4 py-5 sm:space-y-6 sm:p-6">
-      <PageHeader title={<LocalizedText>Academic Setup</LocalizedText>} description="Manage registration windows and the year-by-year curriculum for each program." />
-      {error && <Alert variant="destructive" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800"><AlertDescription>{error}</AlertDescription></Alert>}
-      {message && <Alert variant="success" className="rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-800"><AlertDescription>{message}</AlertDescription></Alert>}
+    <div className="w-full space-y-5 px-4 py-5 sm:px-6 sm:py-7 lg:px-8">
+      <PageHeader
+        className="mb-0"
+        title={<LocalizedText>Academic Setup</LocalizedText>}
+        description="Manage registration windows and the year-by-year curriculum for each program."
+        actions={
+          <>
+            <Button type="button" variant="outline" onClick={scrollToPeriodForm}>
+              <CalendarPlus aria-hidden="true" />
+              New registration period
+            </Button>
+            <Button type="button" onClick={() => addRequirementTo(1)}>
+              <Plus aria-hidden="true" />
+              Add course
+            </Button>
+          </>
+        }
+      />
 
-      <section aria-labelledby="registration-periods-heading">
-        <h2 id="registration-periods-heading" className="mb-3 text-xl font-semibold text-gray-900">Registration periods</h2>
-        <Card className="space-y-4 p-5">
-          <form onSubmit={savePeriod} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Label className="text-sm font-medium text-gray-700">
+      {error && (
+        <Alert variant="destructive" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+      {message && (
+        <Alert className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+          <AlertDescription>{message}</AlertDescription>
+        </Alert>
+      )}
+
+      <section aria-label="Academic setup overview" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Card className="flex items-center gap-3 p-4 shadow-none">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
+            <CalendarDays aria-hidden="true" className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Active registration periods</p>
+            <p className="mt-0.5 text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">{activePeriods.length}</p>
+            <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+              {periods.length === 0 ? 'No periods created yet' : `${periods.length} period${periods.length === 1 ? '' : 's'} configured`}
+            </p>
+          </div>
+        </Card>
+        <Card className="flex items-center gap-3 p-4 shadow-none">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-800 dark:bg-sky-950/50 dark:text-sky-300">
+            <GraduationCap aria-hidden="true" className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Programs</p>
+            <p className="mt-0.5 text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">{programs.length}</p>
+            <p className="truncate text-xs text-slate-500 dark:text-slate-400">Available to manage</p>
+          </div>
+        </Card>
+        <Card className="flex items-center gap-3 p-4 shadow-none">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-800 dark:bg-violet-950/50 dark:text-violet-300">
+            <BookOpen aria-hidden="true" className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Courses in {activeProgram || 'selected program'}</p>
+            <p className="mt-0.5 text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">{programRequirements.length}</p>
+            <p className="truncate text-xs text-slate-500 dark:text-slate-400">Across all study years</p>
+          </div>
+        </Card>
+        <Card className="flex items-center gap-3 p-4 shadow-none">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
+            <GraduationCap aria-hidden="true" className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Curriculum credits</p>
+            <p className="mt-0.5 text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">{programCredits}</p>
+            <p className="truncate text-xs text-slate-500 dark:text-slate-400">For {activeProgram || 'selected program'}</p>
+          </div>
+        </Card>
+      </section>
+
+      <Card>
+        <CardHeader>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+            <div className="space-y-1.5">
+              <CardTitle>Registration periods</CardTitle>
+              <CardDescription>Create and activate the windows when students can register.</CardDescription>
+            </div>
+            {activePeriods.length > 0 && (
+              <Badge variant="success" className="w-fit">
+                {activePeriods.length} active
+              </Badge>
+            )}
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          <form id="registration-period-form" onSubmit={savePeriod} className="grid scroll-mt-24 gap-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:grid-cols-2 lg:grid-cols-4 dark:border-slate-800 dark:bg-slate-950/40">
+            <Label className="text-sm font-medium text-slate-700">
               Period name
-              <Input required maxLength={100} value={periodDraft.name} onChange={(event) => setPeriodDraft({ ...periodDraft, name: event.target.value })} className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2" />
+              <Input
+                required
+                maxLength={100}
+                value={periodDraft.name}
+                onChange={(event) => setPeriodDraft({ ...periodDraft, name: event.target.value })}
+                className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2"
+                placeholder="e.g. Fall 2026 registration"
+              />
             </Label>
-            <Label className="text-sm font-medium text-gray-700">
+            <Label className="text-sm font-medium text-slate-700">
               Starts
-              <Input required type="datetime-local" value={periodDraft.start_at} onChange={(event) => setPeriodDraft({ ...periodDraft, start_at: event.target.value })} className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2" />
+              <Input
+                required
+                type="datetime-local"
+                value={periodDraft.start_at}
+                onChange={(event) => setPeriodDraft({ ...periodDraft, start_at: event.target.value })}
+                className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2"
+              />
             </Label>
-            <Label className="text-sm font-medium text-gray-700">
+            <Label className="text-sm font-medium text-slate-700">
               Ends
-              <Input required type="datetime-local" value={periodDraft.end_at} onChange={(event) => setPeriodDraft({ ...periodDraft, end_at: event.target.value })} className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2" />
+              <Input
+                required
+                type="datetime-local"
+                value={periodDraft.end_at}
+                onChange={(event) => setPeriodDraft({ ...periodDraft, end_at: event.target.value })}
+                className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2"
+              />
             </Label>
             <div className="flex items-end gap-2">
-              <Button type="submit" disabled={saving} className="bg-green-700 text-white hover:bg-green-800">{saving ? 'Saving…' : editingPeriodId ? 'Save changes' : 'Create period'}</Button>
-              {editingPeriodId && <Button type="button" variant="outline" onClick={() => { setEditingPeriodId(null); setPeriodDraft(emptyPeriod) }}>Cancel</Button>}
+              <Button type="submit" disabled={saving} className="bg-emerald-800 text-white hover:bg-emerald-900">
+                {saving ? 'Saving…' : editingPeriodId ? 'Save changes' : 'Create period'}
+              </Button>
+              {editingPeriodId && (
+                <Button type="button" variant="outline" onClick={() => { setEditingPeriodId(null); setPeriodDraft(emptyPeriod) }}>
+                  Cancel
+                </Button>
+              )}
             </div>
           </form>
 
-          <div className="space-y-2">
+          <div className="space-y-3">
             {periods.map((period) => (
-              <div key={period.id} className="flex flex-col gap-3 rounded-lg border border-gray-200 p-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <p className="font-medium text-gray-900">{period.name} {period.is_active && <Badge variant="success" className="ml-2">Active</Badge>}</p>
-                  <p className="text-sm text-gray-600">{new Date(period.start_at).toLocaleString()} – {new Date(period.end_at).toLocaleString()}</p>
+              <div
+                key={period.id}
+                className="flex flex-col gap-3 rounded-xl border border-slate-200 p-4 transition-colors hover:bg-slate-50/60 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <p className="font-semibold text-slate-900">{period.name}</p>
+                    <Badge variant={period.is_active ? 'success' : 'outline'}>
+                      {period.is_active ? 'Active' : 'Inactive'}
+                    </Badge>
+                  </div>
+                  <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+                    {new Date(period.start_at).toLocaleString()} – {new Date(period.end_at).toLocaleString()}
+                  </p>
                 </div>
-                <div className="flex gap-2">
-                  <Button type="button" variant="outline" disabled={saving} onClick={() => editPeriod(period)}>Edit</Button>
-                  <Button type="button" disabled={saving} onClick={() => void activatePeriod(period)} className={period.is_active ? 'bg-gray-700 text-white hover:bg-gray-800' : 'bg-green-700 text-white hover:bg-green-800'}>
+                <div className="flex shrink-0 gap-2">
+                  <Button type="button" variant="outline" size="sm" disabled={saving} onClick={() => editPeriod(period)}>
+                    Edit
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={saving}
+                    onClick={() => void activatePeriod(period)}
+                    className={period.is_active ? 'bg-slate-700 text-white hover:bg-slate-800' : 'bg-emerald-800 text-white hover:bg-emerald-900'}
+                  >
                     {period.is_active ? 'Deactivate' : 'Activate'}
                   </Button>
                 </div>
               </div>
             ))}
-            {periods.length === 0 && <p className="text-sm text-gray-600">No registration periods have been created.</p>}
+            {periods.length === 0 && (
+              <div className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">
+                No registration periods have been created yet.
+              </div>
+            )}
           </div>
-        </Card>
-      </section>
+        </CardContent>
+      </Card>
 
-      <section aria-labelledby="degree-requirements-heading">
-        <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 id="degree-requirements-heading" className="text-xl font-semibold text-gray-900">Curriculum</h2>
-            <p className="mt-1 text-sm text-gray-600">Course requirements for each program, organised by study year.</p>
+      <Card>
+        <CardHeader>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <CardTitle>Curriculum</CardTitle>
+              <CardDescription>
+                Course requirements for each program, organised by study year.
+                {activeProgram ? ` ${programRequirements.length} courses · ${programCredits} total credits.` : ''}
+              </CardDescription>
+            </div>
+            <Label className="text-sm font-medium text-slate-700">
+              Program
+              <Select
+                value={activeProgram}
+                onChange={(event) => setSelectedProgram(event.target.value)}
+                className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 sm:w-64"
+              >
+                {programs.map((program) => (
+                  <option key={program} value={program}>
+                    {program}
+                  </option>
+                ))}
+              </Select>
+            </Label>
           </div>
-          <Label className="text-sm font-medium text-gray-700">
-            Program
-            <Select value={activeProgram} onChange={(event) => setSelectedProgram(event.target.value)} className="mt-1 w-56 rounded-lg border border-gray-300 px-3 py-2">
-              {programs.map((program) => <option key={program} value={program}>{program}</option>)}
-            </Select>
-          </Label>
-        </div>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          <div className="grid gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-4">
+            {CURRICULUM_YEARS.map((year) => {
+              const courses = requirements.filter(
+                (requirement) => requirement.program === activeProgram && requirement.year_level === year,
+              )
+              const credits = courses.reduce((total, course) => total + course.credits, 0)
+              return (
+                <Card key={year} className="flex flex-col border-slate-200/80 shadow-none">
+                  <CardHeader className="pb-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <CardTitle className="text-base">Year {year}</CardTitle>
+                      <Badge variant="secondary" className="shrink-0">{credits} credits</Badge>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="flex flex-1 flex-col pt-0">
+                    <ul className="flex-1 space-y-2.5">
+                      {courses.map((course) => (
+                        <li key={course.id} className="group rounded-xl border border-slate-200 bg-white p-3 transition-colors hover:border-emerald-200 hover:bg-emerald-50/30 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-emerald-900 dark:hover:bg-emerald-950/20">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{course.course_code}</p>
+                                <Badge variant={course.required ? 'info' : 'outline'} className="px-2 py-0 text-[10px]">
+                                  {course.required ? 'Required' : 'Elective'}
+                                </Badge>
+                              </div>
+                              <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-400">{course.course_name || 'No title'}</p>
+                              <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">{course.credits} credits</p>
+                            </div>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => editRequirement(course)}
+                              aria-label={`Edit ${course.course_code}`}
+                            >
+                              Edit
+                            </Button>
+                          </div>
+                        </li>
+                      ))}
+                      {courses.length === 0 && (
+                        <li className="rounded-lg border border-dashed border-slate-200 p-4 text-center text-xs text-slate-500">
+                          No courses yet.
+                        </li>
+                      )}
+                    </ul>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="mt-3 w-full"
+                      onClick={() => addRequirementTo(year)}
+                    >
+                      Add course
+                    </Button>
+                  </CardContent>
+                </Card>
+              )
+            })}
+          </div>
 
-        <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-4">
-          {CURRICULUM_YEARS.map((year) => {
-            const courses = requirements.filter(
-              (requirement) => requirement.program === activeProgram && requirement.year_level === year,
-            )
-            const credits = courses.reduce((total, course) => total + course.credits, 0)
-            return (
-              <Card key={year} className="flex flex-col p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-base font-semibold text-gray-900">Year {year}</h3>
-                  <Badge variant="secondary">{credits} credits</Badge>
-                </div>
-                <ul className="mt-3 flex-1 space-y-2">
-                  {courses.map((course) => (
-                    <li key={course.id} className="rounded-lg border border-gray-200 p-2.5">
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <p className="text-sm font-semibold text-gray-900">{course.course_code}</p>
-                          <p className="text-xs text-gray-600">{course.course_name || 'No title'}</p>
-                          <p className="mt-1 text-xs text-gray-500">
-                            {course.credits} credits · {course.required ? 'Required' : 'Elective'}
-                          </p>
+          {unassignedCourses.length > 0 && (
+            <Card className="border-slate-200/80 shadow-none">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base">Year not set</CardTitle>
+              </CardHeader>
+              <CardContent className="pt-0">
+                <ul className="space-y-2">
+                  {unassignedCourses.map((course) => (
+                    <li key={course.id} className="flex items-start justify-between gap-2 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{course.course_code}</p>
+                          <Badge variant={course.required ? 'info' : 'outline'} className="px-2 py-0 text-[10px]">
+                            {course.required ? 'Required' : 'Elective'}
+                          </Badge>
                         </div>
-                        <Button type="button" variant="ghost" size="sm" onClick={() => editRequirement(course)} aria-label={`Edit ${course.course_code}`}>
-                          Edit
-                        </Button>
+                        <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                          {course.course_name || 'No title'} · {course.credits} credits
+                        </p>
                       </div>
+                      <Button type="button" variant="ghost" size="sm" onClick={() => editRequirement(course)} aria-label={`Edit ${course.course_code}`}>
+                        Edit
+                      </Button>
                     </li>
                   ))}
-                  {courses.length === 0 && (
-                    <li className="rounded-lg border border-dashed border-gray-200 p-3 text-xs text-gray-500">No courses yet.</li>
-                  )}
                 </ul>
-                <Button type="button" variant="outline" size="sm" className="mt-3 w-full" onClick={() => addRequirementTo(year)}>
-                  Add course
-                </Button>
-              </Card>
-            )
-          })}
-        </div>
+              </CardContent>
+            </Card>
+          )}
 
-        {unassignedCourses.length > 0 && (
-          <Card className="mt-4 p-4">
-            <h3 className="text-base font-semibold text-gray-900">Year not set</h3>
-            <ul className="mt-3 space-y-2">
-              {unassignedCourses.map((course) => (
-                <li key={course.id} className="flex items-start justify-between gap-2 rounded-lg border border-gray-200 p-2.5">
-                  <div>
-                    <p className="text-sm font-semibold text-gray-900">{course.course_code}</p>
-                    <p className="text-xs text-gray-600">{course.course_name || 'No title'} · {course.credits} credits</p>
-                  </div>
-                  <Button type="button" variant="ghost" size="sm" onClick={() => editRequirement(course)} aria-label={`Edit ${course.course_code}`}>Edit</Button>
-                </li>
-              ))}
-            </ul>
+          <Card id="degree-requirement-form" className="scroll-mt-24 border-slate-200/80 shadow-none">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base">{editingRequirementId ? 'Edit curriculum course' : 'Add a course'}</CardTitle>
+            </CardHeader>
+            <CardContent className="pt-0">
+              <form onSubmit={saveRequirement} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <Label className="text-sm font-medium text-slate-700">
+                  Program
+                  <Select
+                    required
+                    value={requirementDraft.program}
+                    onChange={(event) => setRequirementDraft({ ...requirementDraft, program: event.target.value })}
+                    className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2"
+                  >
+                    {programs.map((program) => (
+                      <option key={program} value={program}>
+                        {program}
+                      </option>
+                    ))}
+                  </Select>
+                </Label>
+                <Label className="text-sm font-medium text-slate-700">
+                  Course code
+                  <Input
+                    required
+                    maxLength={30}
+                    value={requirementDraft.course_code}
+                    onChange={(event) => setRequirementDraft({ ...requirementDraft, course_code: event.target.value })}
+                    className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2"
+                    placeholder="e.g. CS101"
+                  />
+                </Label>
+                <Label className="text-sm font-medium text-slate-700 lg:col-span-2">
+                  Course name
+                  <Input
+                    maxLength={120}
+                    value={requirementDraft.course_name}
+                    onChange={(event) => setRequirementDraft({ ...requirementDraft, course_name: event.target.value })}
+                    className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2"
+                    placeholder="Course title"
+                  />
+                </Label>
+                <Label className="text-sm font-medium text-slate-700">
+                  Study year
+                  <Select
+                    required
+                    value={requirementDraft.year_level}
+                    onChange={(event) => setRequirementDraft({ ...requirementDraft, year_level: event.target.value })}
+                    className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2"
+                  >
+                    {CURRICULUM_YEARS.map((year) => (
+                      <option key={year} value={String(year)}>
+                        Year {year}
+                      </option>
+                    ))}
+                  </Select>
+                </Label>
+                <Label className="text-sm font-medium text-slate-700">
+                  Credits
+                  <Input
+                    required
+                    type="number"
+                    min="1"
+                    step="1"
+                    value={requirementDraft.credits}
+                    onChange={(event) => setRequirementDraft({ ...requirementDraft, credits: event.target.value })}
+                    className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2"
+                  />
+                </Label>
+                <Label className="flex items-center gap-2 text-sm font-medium text-slate-700">
+                  <Input
+                    type="checkbox"
+                    checked={requirementDraft.required}
+                    onChange={(event) => setRequirementDraft({ ...requirementDraft, required: event.target.checked })}
+                  />
+                  Required course
+                </Label>
+                <div className="flex gap-2 sm:col-span-2 lg:col-span-4">
+                  <Button type="submit" disabled={saving} className="bg-emerald-800 text-white hover:bg-emerald-900">
+                    {saving ? 'Saving…' : editingRequirementId ? 'Save changes' : 'Add requirement'}
+                  </Button>
+                  {editingRequirementId && (
+                    <Button type="button" variant="outline" onClick={() => { setEditingRequirementId(null); setRequirementDraft(emptyRequirement) }}>
+                      Cancel
+                    </Button>
+                  )}
+                </div>
+              </form>
+            </CardContent>
           </Card>
-        )}
-
-        <Card id="degree-requirement-form" className="mt-4 space-y-4 p-5">
-          <h3 className="text-base font-semibold text-gray-900">
-            {editingRequirementId ? 'Edit curriculum course' : 'Add a course'}
-          </h3>
-          <form onSubmit={saveRequirement} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Label className="text-sm font-medium text-gray-700">
-              Program
-              <Select required value={requirementDraft.program} onChange={(event) => setRequirementDraft({ ...requirementDraft, program: event.target.value })} className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2">
-                {programs.map((program) => <option key={program} value={program}>{program}</option>)}
-              </Select>
-            </Label>
-            <Label className="text-sm font-medium text-gray-700">
-              Course code
-              <Input required maxLength={30} value={requirementDraft.course_code} onChange={(event) => setRequirementDraft({ ...requirementDraft, course_code: event.target.value })} className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2" />
-            </Label>
-            <Label className="text-sm font-medium text-gray-700 lg:col-span-2">
-              Course name
-              <Input maxLength={120} value={requirementDraft.course_name} onChange={(event) => setRequirementDraft({ ...requirementDraft, course_name: event.target.value })} className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2" />
-            </Label>
-            <Label className="text-sm font-medium text-gray-700">
-              Study year
-              <Select required value={requirementDraft.year_level} onChange={(event) => setRequirementDraft({ ...requirementDraft, year_level: event.target.value })} className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2">
-                {CURRICULUM_YEARS.map((year) => <option key={year} value={String(year)}>Year {year}</option>)}
-              </Select>
-            </Label>
-            <Label className="text-sm font-medium text-gray-700">
-              Credits
-              <Input required type="number" min="1" step="1" value={requirementDraft.credits} onChange={(event) => setRequirementDraft({ ...requirementDraft, credits: event.target.value })} className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2" />
-            </Label>
-            <Label className="flex items-center gap-2 text-sm font-medium text-gray-700">
-              <Input type="checkbox" checked={requirementDraft.required} onChange={(event) => setRequirementDraft({ ...requirementDraft, required: event.target.checked })} />
-              Required course
-            </Label>
-            <div className="flex gap-2 sm:col-span-2 lg:col-span-4">
-              <Button type="submit" disabled={saving} className="bg-green-700 text-white hover:bg-green-800">{saving ? 'Saving…' : editingRequirementId ? 'Save changes' : 'Add requirement'}</Button>
-              {editingRequirementId && <Button type="button" variant="outline" onClick={() => { setEditingRequirementId(null); setRequirementDraft(emptyRequirement) }}>Cancel</Button>}
-            </div>
-          </form>
-
-        </Card>
-      </section>
+        </CardContent>
+      </Card>
     </div>
   )
 }

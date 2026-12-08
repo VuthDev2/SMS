@@ -1,0 +1,75 @@
+KïTH - STUDENT MANAGEMENT SYSTEM
+================================
+
+RUN LOCALLY
+==========
+1. Open a terminal in the student-attendance-system folder.
+2. Run: npm install
+3. Run: npm run dev
+4. Open: http://localhost:3000
+
+Demo accounts (password: Demo123!):
+  student.demo@kit.edu   (STUDENT, Software Engineering)
+  student2.demo@kit.edu  (STUDENT, AI & Machine Learning)
+  lecturer.demo@kit.edu  (LECTURER)
+  staff.demo@kit.edu     (STAFF)
+  admin.demo@kit.edu     (ADMIN)
+
+You can also register a new account at /auth/signup and sign in.
+
+FIRST ADMINISTRATOR
+===================
+After registering and signing in once, promote the account from a direct Neon
+SQL connection:
+
+  UPDATE public.users SET role = 'ADMIN' WHERE email = 'admin@example.edu';
+
+See TECHNICAL_GUIDE.md for Neon setup, database migration, and deployment.
+
+SYSTEM ROLES
+============
+STUDENT   View own grades, fees, attendance, and leave requests
+LECTURER  Manage assigned class grades and attendance
+STAFF     Review admissions/leaves, manage student records and fees
+HOD       Review department data and analytics
+ADMIN     Manage users, courses, settings, and system access
+
+MAIN WORKFLOWS
+==============
+Admissions:
+  /admissions/apply                 Submit an application
+  /dashboard/admissions             Review applications (staff)
+
+Student management:
+  /dashboard/students               Browse student records
+  /dashboard/courses                Manage courses and enrollment
+  /dashboard/grades                 Enter or view course grades
+  /dashboard/fees                   Manage invoices and payments
+
+Attendance and leave:
+  /dashboard/attendance             View attendance reports
+  /dashboard/mark-attendance        Mark assigned class attendance
+  /dashboard/leaves                 Submit and track leave requests
+  /dashboard/leave-reviews          Review leave requests
+  /dashboard/documents              View authorized supporting files
+
+BACKEND
+-------
+- Neon Postgres with the Data API
+- Neon Managed Auth
+- Private Neon Object Storage for leave documents
+- PostgreSQL grants and Row-Level Security
+
+TROUBLESHOOTING
+===============
+Authentication or Data API errors:
+  Verify the Neon branch URLs and auth cookie secret in local environment
+  files. Do not expose server credentials in browser variables.
+
+Document upload errors:
+  Check that neon.ts has been deployed and the leave-documents bucket exists.
+  The upload route accepts PDF, JPEG, PNG, and WebP files up to 5 MB.
+
+Database permission errors:
+  Confirm migrations 0001 and 0002 were applied in order to the current Neon
+  branch and that the signed-in user has the correct role.
